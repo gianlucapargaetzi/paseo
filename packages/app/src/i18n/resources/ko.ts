@@ -1405,6 +1405,10 @@ export const ko: TranslationResources = {
     },
   },
   sidebar: {
+    afk: {
+      label: "AFK",
+      info: '켜면 "완료" 알림을 제외한 모든 알림이 휴대폰으로 전송됩니다. 모든 기기에서 3분간 활동이 없을 때도 같습니다.',
+    },
     view: {
       failed: "사이드바 보기를 불러오지 못했습니다.",
       useDefault: "기본 보기 사용",

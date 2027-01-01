@@ -301,7 +301,7 @@ describe("plugin notifications E2E", () => {
     }
   }, 60_000);
 
-  test("filters Expo push notifications per device token using two-knob preferences and per-plugin mute when away", async () => {
+  test("sends away plugin pushes to every enabled phone, whatever its plugin preferences", async () => {
     const home = await mkdtemp(path.join(tmpdir(), "paseo-plugin-push-home-"));
     roots.push(home);
     const deliveries: Array<{ tokens: string[]; payload: PushPayload }> = [];
@@ -336,7 +336,7 @@ describe("plugin notifications E2E", () => {
       };
       client.registerPushToken("ExponentPushToken[master-off]", masterOffPrefs);
 
-      // Token 2: master on, all built-in events off, plugins on -> allows all non-muted plugins
+      // Token 2: master on, so it gets every away push despite its other switches
       const onlyPluginsPrefs: NotificationPreferences = {
         enabled: true,
         hidePreviews: false,
@@ -354,7 +354,7 @@ describe("plugin notifications E2E", () => {
       };
       client.registerPushToken("ExponentPushToken[only-plugins]", onlyPluginsPrefs);
 
-      // Token 3: master on, plugins on, plugin-alpha muted -> blocks plugin-alpha, allows plugin-beta
+      // Token 3: master on, so it gets every away push despite its other switches
       const mutedAlphaPrefs: NotificationPreferences = {
         ...DEFAULT_NOTIFICATION_PREFERENCES,
         plugins: {
@@ -364,7 +364,7 @@ describe("plugin notifications E2E", () => {
       };
       client.registerPushToken("ExponentPushToken[muted-alpha]", mutedAlphaPrefs);
 
-      // Token 4: master on, plugins off -> blocks all plugins
+      // Token 4: master on, so it gets every away push despite its other switches
       const pluginsOffPrefs: NotificationPreferences = {
         ...DEFAULT_NOTIFICATION_PREFERENCES,
         plugins: {
@@ -402,7 +402,11 @@ describe("plugin notifications E2E", () => {
       await expect.poll(() => deliveries.length).toBe(2);
 
       expect(deliveries[0]).toEqual({
-        tokens: ["ExponentPushToken[only-plugins]"],
+        tokens: [
+          "ExponentPushToken[only-plugins]",
+          "ExponentPushToken[muted-alpha]",
+          "ExponentPushToken[plugins-off]",
+        ],
         payload: {
           title: "Alpha alert",
           body: "From alpha",
@@ -418,7 +422,11 @@ describe("plugin notifications E2E", () => {
       });
 
       expect(deliveries[1]).toEqual({
-        tokens: ["ExponentPushToken[only-plugins]", "ExponentPushToken[muted-alpha]"],
+        tokens: [
+          "ExponentPushToken[only-plugins]",
+          "ExponentPushToken[muted-alpha]",
+          "ExponentPushToken[plugins-off]",
+        ],
         payload: {
           title: "Beta alert",
           body: "From beta",

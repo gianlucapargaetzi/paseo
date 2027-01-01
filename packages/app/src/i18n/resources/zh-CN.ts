@@ -1387,6 +1387,10 @@ export const zhCN: TranslationResources = {
     },
   },
   sidebar: {
+    afk: {
+      label: "离开模式",
+      info: "开启后，手机接收除“已完成”以外的所有通知。所有设备 3 分钟无操作时同样如此。",
+    },
     view: {
       failed: "无法加载侧边栏视图。",
       useDefault: "使用默认视图",

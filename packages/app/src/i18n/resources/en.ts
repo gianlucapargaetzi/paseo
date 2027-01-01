@@ -1409,6 +1409,10 @@ export const en = {
     },
   },
   sidebar: {
+    afk: {
+      label: "AFK",
+      info: 'When on, your phone gets every notice except "finished" ones. The same happens after 3 minutes without activity on any device.',
+    },
     view: {
       failed: "Sidebar view failed to load.",
       useDefault: "Use default view",

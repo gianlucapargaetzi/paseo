@@ -237,11 +237,11 @@ describe("client activity tracking", () => {
       await new Promise((r) => setTimeout(r, 100));
 
       const attentionPromise = waitForAttentionRequired(client1, agent.id);
-      await client1.sendMessage(agent.id, "Say 'hello' and nothing else");
+      await client1.sendMessage(agent.id, "Emit a turn failure");
 
       const attention = await attentionPromise;
 
-      expect(attention.reason).toBe("finished");
+      expect(attention.reason).toBe("error");
       expect(attention.shouldNotify).toBe(false);
       expect(pushNotifications.sent).toHaveLength(1);
     }, 120000);
@@ -257,11 +257,11 @@ describe("client activity tracking", () => {
       // Don't send any heartbeat - simulate legacy client
 
       const attentionPromise = waitForAttentionRequired(client1, agent.id);
-      await client1.sendMessage(agent.id, "Say 'hello' and nothing else");
+      await client1.sendMessage(agent.id, "Emit a turn failure");
 
       const attention = await attentionPromise;
 
-      expect(attention.reason).toBe("finished");
+      expect(attention.reason).toBe("error");
       expect(attention.shouldNotify).toBe(false);
       expect(pushNotifications.sent).toHaveLength(1);
     }, 120000);
@@ -340,7 +340,7 @@ describe("client activity tracking", () => {
 
       const attention1Promise = waitForAttentionRequired(client1, agent.id);
       const attention2Promise = waitForAttentionRequired(client2, agent.id);
-      await client1.sendMessage(agent.id, "Say 'hello' and nothing else");
+      await client1.sendMessage(agent.id, "Emit a turn failure");
 
       const [attention1, attention2] = await Promise.all([attention1Promise, attention2Promise]);
 
@@ -600,7 +600,7 @@ describe("client activity tracking", () => {
 
       const attention1Promise = waitForAttentionRequired(client1, agent.id);
       const attention2Promise = waitForAttentionRequired(client2, agent.id);
-      await client1.sendMessage(agent.id, "Say 'hello' and nothing else");
+      await client1.sendMessage(agent.id, "Emit a turn failure");
 
       const [attention1, attention2] = await Promise.all([attention1Promise, attention2Promise]);
 
@@ -638,7 +638,7 @@ describe("client activity tracking", () => {
 
       const attention1Promise = waitForAttentionRequired(client1, agent.id);
       const attention2Promise = waitForAttentionRequired(client2, agent.id);
-      await client1.sendMessage(agent.id, "Say 'hello' and nothing else");
+      await client1.sendMessage(agent.id, "Emit a turn failure");
 
       const [attention1, attention2] = await Promise.all([attention1Promise, attention2Promise]);
 
@@ -713,7 +713,7 @@ describe("client activity tracking", () => {
       expect(pushNotifications.sent).toEqual([]);
     }, 120000);
 
-    test("pushes error attention when clients are stale and filters per registered token preferences while preserving sidebar attention state", async () => {
+    test("pushes error attention when clients are stale and ignores per-token event preferences while preserving sidebar attention state", async () => {
       await daemon.close();
       const home = mkdtempSync(path.join(tmpdir(), "paseo-e2e-push-prefs-"));
       try {
@@ -793,20 +793,10 @@ describe("client activity tracking", () => {
             reason: delivery.payload.data.reason,
           });
         }
-        expect(summarizedDeliveries).toEqual([
-          {
-            tokens: ["ExponentPushToken[phone-a]"],
-            agentId: finishedAgent.id,
-            reason: "finished",
-          },
-          {
-            tokens: ["ExponentPushToken[phone-b]"],
-            agentId: errorAgent.id,
-            reason: "error",
-          },
-        ]);
+        const tokens = ["ExponentPushToken[phone-a]", "ExponentPushToken[phone-b]"];
+        expect(summarizedDeliveries).toEqual([{ tokens, agentId: errorAgent.id, reason: "error" }]);
 
-        // Sidebar attention state is unaffected by notification preferences.
+        // Sidebar attention state is unaffected by the push.
         const snapshots = await client1.fetchAgents();
         let finishedSnapshot: AgentSnapshotPayload | undefined;
         let errorSnapshot: AgentSnapshotPayload | undefined;

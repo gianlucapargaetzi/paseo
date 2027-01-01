@@ -1412,6 +1412,10 @@ export const ja: TranslationResources = {
     },
   },
   sidebar: {
+    afk: {
+      label: "AFK",
+      info: "オンの間は、「完了」以外のすべての通知がスマホに届きます。どのデバイスも3分間操作がない場合も同様です。",
+    },
     view: {
       failed: "サイドバーのビューを読み込めませんでした。",
       useDefault: "デフォルトのビューを使用",

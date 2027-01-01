@@ -1429,6 +1429,10 @@ export const fr: TranslationResources = {
     },
   },
   sidebar: {
+    afk: {
+      label: "AFK",
+      info: 'Activé, votre téléphone reçoit toutes les notifications sauf celles de "terminé". Il en va de même après 3 minutes sans activité sur aucun appareil.',
+    },
     view: {
       failed: "Impossible de charger la vue de la barre latérale.",
       useDefault: "Utiliser la vue par défaut",

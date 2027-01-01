@@ -1435,6 +1435,10 @@ export const es: TranslationResources = {
     },
   },
   sidebar: {
+    afk: {
+      label: "AFK",
+      info: 'Si está activado, el teléfono recibe todos los avisos salvo los de "terminado". Lo mismo ocurre tras 3 minutos sin actividad en ningún dispositivo.',
+    },
     view: {
       failed: "No se pudo cargar la vista de la barra lateral.",
       useDefault: "Usar vista predeterminada",

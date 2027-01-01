@@ -30,6 +30,18 @@ previews and paths from that token's push at `packages/server/src/server/push/`
 and keeps only the routing IDs above. Older daemons ignore it, so the app warns
 when a connected host lacks `server_info.features.pushNotificationHidePreviews`.
 
+## Away and AFK
+
+The user is away with AFK mode on, or after 3 minutes without activity on any
+client. While away, agent and terminal "finished" notices are never pushed. Every
+other agent, terminal and plugin notice is, also for a chat on screen and for
+agents started by other agents, and only the phone's "Enable notifications" switch
+filters it. Internal and background agents still raise no notice.
+
+AFK mode is `afk` in the daemon config, kept in `$PASEO_HOME/afk.json`.
+`config.json` rejects unknown daemon keys, so an older daemon would not start with
+it there.
+
 ## Native delivery
 
 Keep the router instance at module scope. Android's `singleTask` Activity can

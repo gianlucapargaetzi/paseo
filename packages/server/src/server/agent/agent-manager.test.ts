@@ -11451,12 +11451,12 @@ test("onAgentAttention is not called for internal agents", async () => {
   expect(attentionCalls).toHaveLength(0);
 });
 
-test("onAgentAttention is not called for delegated child agents", async () => {
+test("onAgentAttention marks attention from delegated child agents", async () => {
   const childAgentId = "00000000-0000-4000-8000-000000000112";
   const workdir = mkdtempSync(join(tmpdir(), "agent-manager-test-"));
   const storagePath = join(workdir, "agents");
   const storage = new AgentStorage(storagePath, logger);
-  const attentionCalls: string[] = [];
+  const attentionCalls: Array<[string, boolean]> = [];
   const manager = new AgentManager({
     clients: {
       codex: new TestAgentClient(),
@@ -11464,8 +11464,8 @@ test("onAgentAttention is not called for delegated child agents", async () => {
     registry: storage,
     logger,
     idFactory: () => childAgentId,
-    onAgentAttention: ({ agentId }) => {
-      attentionCalls.push(agentId);
+    onAgentAttention: ({ agentId, delegated }) => {
+      attentionCalls.push([agentId, delegated]);
     },
   });
 
@@ -11481,7 +11481,7 @@ test("onAgentAttention is not called for delegated child agents", async () => {
 
   await manager.runAgent(agent.id, "hello");
 
-  expect(attentionCalls).toEqual([]);
+  expect(attentionCalls).toEqual([[childAgentId, true]]);
 });
 
 test("clearAgentAttention on errored agent stays cleared until a new error transition", async () => {

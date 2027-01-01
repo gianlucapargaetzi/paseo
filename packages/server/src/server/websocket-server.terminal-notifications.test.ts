@@ -155,7 +155,9 @@ function createServer(
       },
     })),
   };
+  const daemonConfig = { afk: false };
   const daemonConfigStore = {
+    get: vi.fn(() => daemonConfig),
     onApply: vi.fn(() => () => {}),
     onChange: vi.fn(() => () => {}),
   };
@@ -313,7 +315,7 @@ describe("VoiceAssistantWebSocketServer terminal attention notifications", () =>
       transition({
         previousState: "working",
         previousChangedAt: 1000,
-        state: "idle",
+        state: "attention",
         changedAt: 11001,
       }),
     );
@@ -497,7 +499,7 @@ describe("VoiceAssistantWebSocketServer terminal attention notifications", () =>
     expect(payload.title).toBe("Terminal needs input");
   });
 
-  it("sends push notification when no clients are present", async () => {
+  it("pushes needs-input but no finish when no clients are present", async () => {
     const { manager, emit } = createTerminalManager();
     const { pushNotifications } = createServer(
       manager,
@@ -513,11 +515,21 @@ describe("VoiceAssistantWebSocketServer terminal attention notifications", () =>
         changedAt: 15000,
       }),
     );
+    await flushAsync();
+    expect(pushNotifications.sent).toEqual([]);
 
+    emit(
+      transition({
+        previousState: "working",
+        previousChangedAt: 15000,
+        state: "attention",
+        changedAt: 30000,
+      }),
+    );
     await flushAsync();
 
     expect(pushNotifications.sent).toHaveLength(1);
-    expect(pushNotifications.sent[0]?.title).toBe("Terminal finished");
+    expect(pushNotifications.sent[0]?.title).toBe("Terminal needs input");
     expect(pushNotifications.sent[0]?.data).toMatchObject({
       serverId: "srv-test",
       terminalId: "term-1",
@@ -525,11 +537,11 @@ describe("VoiceAssistantWebSocketServer terminal attention notifications", () =>
     });
     expect(pushNotifications.sentWithKind[0]?.kind).toEqual({
       kind: "terminal",
-      reason: "finished",
+      reason: "needs_input",
     });
   });
 
-  it("filters terminal needs_input and finished pushes per token preferences", async () => {
+  it("sends away terminal pushes to every enabled phone, whatever its event preferences, but no finish", async () => {
     const home = mkdtempSync(path.join(tmpdir(), "paseo-ws-terminal-prefs-"));
     try {
       const deliveries: Array<{ tokens: string[]; title: string }> = [];
@@ -576,10 +588,12 @@ describe("VoiceAssistantWebSocketServer terminal attention notifications", () =>
       await flushAsync();
 
       expect(deliveries).toEqual([
-        { tokens: ["ExponentPushToken[phone-default]"], title: "Terminal needs input" },
         {
-          tokens: ["ExponentPushToken[phone-terminal-finished]"],
-          title: "Terminal finished",
+          tokens: [
+            "ExponentPushToken[phone-default]",
+            "ExponentPushToken[phone-terminal-finished]",
+          ],
+          title: "Terminal needs input",
         },
       ]);
     } finally {

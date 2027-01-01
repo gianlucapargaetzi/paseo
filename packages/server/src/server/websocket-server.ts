@@ -166,6 +166,7 @@ import type { VoiceCallerContext, VoiceSpeakHandler } from "./voice-types.js";
 import {
   computeNotificationPlan,
   isPushEligibleAttentionReason,
+  isUserAway,
   type ClientPresenceState,
   type NotificationPlan,
 } from "./agent-attention-policy.js";
@@ -2699,6 +2700,8 @@ export class VoiceAssistantWebSocketServer {
         pushNotificationPreferences: true,
         // COMPAT(pushNotificationHidePreviews): added in v0.22.0, remove gate after 2027-06-18.
         pushNotificationHidePreviews: true,
+        // COMPAT(afkMode): added in v0.22.4, remove gate after 2027-07-01.
+        afkMode: true,
         // COMPAT(plugins): added in v0.3.0, remove gate after 2027-08-07.
         plugins: true,
         pluginManagement: true,
@@ -3883,9 +3886,25 @@ export class VoiceAssistantWebSocketServer {
     };
   }
 
+  // Presence counts every connected client, not only those that receive this notice.
+  private isUserAway(nowMs: number): boolean {
+    const allStates = [...this.sessions].map(([ws, connection]) =>
+      this.getClientActivityState(connection.session, ws),
+    );
+    return isUserAway({ afk: this.daemonConfigStore.get().afk === true, allStates, nowMs });
+  }
+
+  private isQuietDelegated(params: AgentAttentionEvent): boolean {
+    return params.delegated && !this.isUserAway(Date.now());
+  }
+
   private async broadcastAgentAttention(params: AgentAttentionEvent): Promise<void> {
     const agent = this.agentManager.getAgent(params.agentId);
     if (!agent?.workspaceId) {
+      return;
+    }
+    // Agents started by other agents stay quiet while the user is here.
+    if (this.isQuietDelegated(params)) {
       return;
     }
     const clientEntries: Array<{
@@ -3925,65 +3944,86 @@ export class VoiceAssistantWebSocketServer {
       permissionRequest: findLatestPermissionRequest(agent.pendingPermissions),
     });
 
+    const away = this.isUserAway(nowMs);
     const plan = this.planOncePerUnreadFinish(
       params,
       computeNotificationPlan({
         allStates,
         focusTarget: { kind: "agent", id: params.agentId },
         pushEligible: isPushEligibleAttentionReason(params.reason),
+        away,
+        finished: params.reason === "finished",
         nowMs,
       }),
     );
 
     if (plan.shouldPush) {
       void this.pushNotificationSender
-        .send(notification, { kind: "agent", reason: params.reason })
+        .send(
+          notification,
+          { kind: "agent", reason: params.reason },
+          { ignoreEventPreferences: away },
+        )
         .catch((err) => {
           this.logger.warn({ err, agentId: params.agentId }, "Failed to send push notification");
         });
+    }
+
+    // Clients never hear about a delegated agent; only the phone does, while the user is away.
+    if (params.delegated) {
+      return;
     }
 
     for (const { ws } of clientEntries) {
       const shouldNotify =
         plan.inAppRecipientIndex !== null &&
         notificationEntries[plan.inAppRecipientIndex]?.ws === ws;
-      const timestamp = new Date().toISOString();
-      const connection = this.sessions.get(ws);
-      const attentionPayload = {
-        agentId: params.agentId,
-        reason: params.reason,
-        timestamp,
-        shouldNotify,
-        notification,
-      };
-      const message = wrapSessionMessage(
-        connection?.session.delivery.isModern(ws) ||
-          connection?.session.supportsForSource(CLIENT_CAPS.selectiveAgentTimeline, ws)
-          ? {
-              type: "agent_attention_required",
-              payload: attentionPayload,
-            }
-          : {
-              type: "agent_stream",
-              payload: {
-                agentId: params.agentId,
-                event: {
-                  type: "attention_required",
-                  provider: params.provider,
-                  reason: params.reason,
-                  timestamp,
-                  shouldNotify,
-                  notification,
-                },
-                timestamp,
-              },
-            },
-      );
-
-      if (message.type === "session" && this.sessions.get(ws)?.session.delivery.isModern(ws))
-        this.sessions.get(ws)!.session.publishToSource(ws, message.message);
-      else this.sendToClient(ws, message);
+      this.sendAgentAttention(ws, params, notification, shouldNotify);
     }
+  }
+
+  private sendAgentAttention(
+    ws: WebSocketLike,
+    params: AgentAttentionEvent,
+    notification: ReturnType<typeof buildAgentAttentionNotificationPayload>,
+    shouldNotify: boolean,
+  ): void {
+    const timestamp = new Date().toISOString();
+    const connection = this.sessions.get(ws);
+    const attentionPayload = {
+      agentId: params.agentId,
+      reason: params.reason,
+      timestamp,
+      shouldNotify,
+      notification,
+    };
+    const message = wrapSessionMessage(
+      connection?.session.delivery.isModern(ws) ||
+        connection?.session.supportsForSource(CLIENT_CAPS.selectiveAgentTimeline, ws)
+        ? {
+            type: "agent_attention_required",
+            payload: attentionPayload,
+          }
+        : {
+            type: "agent_stream",
+            payload: {
+              agentId: params.agentId,
+              event: {
+                type: "attention_required",
+                provider: params.provider,
+                reason: params.reason,
+                timestamp,
+                shouldNotify,
+                notification,
+              },
+              timestamp,
+            },
+          },
+    );
+
+    if (message.type === "session" && this.sessions.get(ws)?.session.delivery.isModern(ws))
+      this.sessions.get(ws)!.session.publishToSource(ws, message.message);
+    else this.sendToClient(ws, message);
   }
 
   public evictAgentNotificationState(agentId: string): void {
@@ -4049,10 +4089,13 @@ export class VoiceAssistantWebSocketServer {
     const nowMs = Date.now();
     const workspaceId = params.workspaceId;
 
+    const away = this.isUserAway(nowMs);
     const plan = computeNotificationPlan({
       allStates,
       focusTarget: { kind: "terminal", id: params.terminalId },
       pushEligible: true,
+      away,
+      finished: params.reason === "finished",
       nowMs,
     });
 
@@ -4073,6 +4116,7 @@ export class VoiceAssistantWebSocketServer {
             },
           },
           { kind: "terminal", reason: params.reason },
+          { ignoreEventPreferences: away },
         )
         .catch((err) => {
           this.logger.warn(
@@ -4141,10 +4185,12 @@ export class VoiceAssistantWebSocketServer {
         ? { kind: "agent" as const, id: params.open.agentId }
         : null;
 
+    const away = this.isUserAway(nowMs);
     const plan = computeNotificationPlan({
       allStates,
       focusTarget,
       pushEligible: true,
+      away,
       nowMs,
     });
 
@@ -4164,6 +4210,7 @@ export class VoiceAssistantWebSocketServer {
             },
           },
           { kind: "plugin", pluginId: params.pluginId },
+          { ignoreEventPreferences: away },
         )
         .catch((err) => {
           this.logger.warn(

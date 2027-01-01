@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   computeNotificationPlan,
   isPushEligibleAttentionReason,
+  isUserAway,
   type ClientPresenceState,
   PRESENCE_THRESHOLD_MS,
 } from "./agent-attention-policy.js";
@@ -230,5 +231,48 @@ describe("isPushEligibleAttentionReason", () => {
     expect(isPushEligibleAttentionReason("finished")).toBe(true);
     expect(isPushEligibleAttentionReason("permission")).toBe(true);
     expect(isPushEligibleAttentionReason("error")).toBe(true);
+  });
+});
+
+describe("computeNotificationPlan finished notices", () => {
+  const nowMs = Date.parse("2026-04-19T12:00:00.000Z");
+  const plan = (finished: boolean, lastActivityAtMs: number | null) =>
+    computeNotificationPlan({
+      allStates: [state({ lastActivityAtMs })],
+      focusTarget: { kind: "agent", id: "agent-1" },
+      pushEligible: true,
+      away: true,
+      finished,
+      nowMs,
+    }).shouldPush;
+
+  it("never pushes an away user a finished notice", () => {
+    expect(plan(true, null)).toBe(false);
+    // AFK on while the user is at a client.
+    expect(plan(true, nowMs)).toBe(false);
+  });
+
+  it("pushes an away user everything else", () => {
+    expect(plan(false, null)).toBe(true);
+    expect(plan(false, nowMs)).toBe(true);
+  });
+});
+
+describe("isUserAway", () => {
+  const nowMs = Date.parse("2026-04-19T12:00:00.000Z");
+  const present = state({ lastActivityAtMs: nowMs - PRESENCE_THRESHOLD_MS });
+  const idle = state({ lastActivityAtMs: nowMs - PRESENCE_THRESHOLD_MS - 1 });
+
+  it("is false while any client was used within the window", () => {
+    expect(isUserAway({ afk: false, allStates: [idle, present], nowMs })).toBe(false);
+  });
+
+  it("is true once every client is idle, or none is connected", () => {
+    expect(isUserAway({ afk: false, allStates: [idle, state({})], nowMs })).toBe(true);
+    expect(isUserAway({ afk: false, allStates: [], nowMs })).toBe(true);
+  });
+
+  it("is true with AFK switched on, also while the user is active", () => {
+    expect(isUserAway({ afk: true, allStates: [present], nowMs })).toBe(true);
   });
 });

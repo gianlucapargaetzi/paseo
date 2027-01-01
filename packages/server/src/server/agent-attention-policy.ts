@@ -25,6 +25,10 @@ interface ComputeNotificationPlanInput {
   focusTarget: AttentionFocusTarget | null;
   // Whether a push notification is allowed when no client is present.
   pushEligible: boolean;
+  // An away user gets the push whatever is on screen. The in-app notification is unchanged.
+  away?: boolean;
+  // A "finished" notice. An away user is never pushed one: there are too many of them.
+  finished?: boolean;
   nowMs: number;
 }
 
@@ -41,12 +45,32 @@ function isFocusedOnTarget(
   return state.focusedTerminalId === target.id;
 }
 
+// The user is away when they switched AFK on, or touched no client within the presence window.
+export function isUserAway(input: {
+  afk: boolean;
+  allStates: ClientPresenceState[];
+  nowMs: number;
+}): boolean {
+  return (
+    input.afk ||
+    !input.allStates.some(
+      (state) =>
+        state.lastActivityAtMs !== null &&
+        input.nowMs - state.lastActivityAtMs <= PRESENCE_THRESHOLD_MS,
+    )
+  );
+}
+
 export function computeNotificationPlan({
   allStates,
   focusTarget,
-  pushEligible,
+  pushEligible: reasonPushEligible,
+  away: userAway = false,
+  finished = false,
   nowMs,
 }: ComputeNotificationPlanInput): NotificationPlan {
+  const pushEligible = reasonPushEligible && !(userAway && finished);
+  const away = userAway && !finished;
   let mostRecentPresentIndex: number | null = null;
   let mostRecentPresentAtMs = Number.NEGATIVE_INFINITY;
 
@@ -61,7 +85,7 @@ export function computeNotificationPlan({
     }
 
     if (state.appVisible && isFocusedOnTarget(state, focusTarget)) {
-      return { inAppRecipientIndex: null, shouldPush: false, suppressedByFocus: true };
+      return { inAppRecipientIndex: null, shouldPush: away, suppressedByFocus: !away };
     }
 
     if (clampedActivityAtMs > mostRecentPresentAtMs) {
@@ -73,7 +97,7 @@ export function computeNotificationPlan({
   if (mostRecentPresentIndex !== null) {
     return {
       inAppRecipientIndex: mostRecentPresentIndex,
-      shouldPush: false,
+      shouldPush: away,
       suppressedByFocus: false,
     };
   }

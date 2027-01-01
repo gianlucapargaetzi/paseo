@@ -34,10 +34,15 @@ const LEGACY_PUSH_NOTIFICATION_PREFERENCES: NotificationPreferences = {
   },
 };
 
+export interface PushSendOptions {
+  // Only the master "Enable notifications" switch applies.
+  ignoreEventPreferences?: boolean;
+}
+
 export interface PushNotifications {
   renew(token: string, preferences?: NotificationPreferencesInput): void;
   revoke(token: string): void;
-  send(payload: PushPayload, kind?: NotificationKind): Promise<void>;
+  send(payload: PushPayload, kind?: NotificationKind, options?: PushSendOptions): Promise<void>;
 }
 
 export type PushNotificationSender = Pick<PushNotifications, "send">;
@@ -65,7 +70,7 @@ export function createPushNotifications(options: {
     revoke(token) {
       store.revokeToken(token);
     },
-    async send(payload, kind) {
+    async send(payload, kind, sendOptions) {
       const subscriptions = store.getActiveSubscriptions();
       const fullTokens: string[] = [];
       const redactedTokens: string[] = [];
@@ -74,7 +79,10 @@ export function createPushNotifications(options: {
           entry.preferences !== undefined
             ? normalizeNotificationPreferences(entry.preferences)
             : LEGACY_PUSH_NOTIFICATION_PREFERENCES;
-        const eligible = kind ? shouldDeliverNotification(preferences, kind) : preferences.enabled;
+        const eligible =
+          kind && !sendOptions?.ignoreEventPreferences
+            ? shouldDeliverNotification(preferences, kind)
+            : preferences.enabled;
         if (!eligible) continue;
         if (preferences.hidePreviews) {
           redactedTokens.push(entry.token);
