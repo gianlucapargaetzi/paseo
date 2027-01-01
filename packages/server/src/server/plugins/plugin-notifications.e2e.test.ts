@@ -273,7 +273,8 @@ describe("plugin notifications E2E", () => {
       });
       await feed.ready;
 
-      // The app is on the target agent but hidden: it raises the notification itself
+      // The app is on the target agent but hidden: it raises the notification itself,
+      // and the phone gets a push at once
       client.sendHeartbeat({
         deviceType: "web",
         focusedAgentId: "agent-target",
@@ -282,7 +283,7 @@ describe("plugin notifications E2E", () => {
       });
       await expect(send()).resolves.toEqual(sent);
       await expect.poll(() => notified).toEqual([true]);
-      expect(deliveries).toEqual([]);
+      await expect.poll(() => deliveries.length).toBe(1);
 
       // The app shows the target agent but the user left: the phone gets a push
       client.sendHeartbeat({
@@ -292,7 +293,7 @@ describe("plugin notifications E2E", () => {
         appVisible: true,
       });
       await expect(send()).resolves.toEqual(sent);
-      await expect.poll(() => deliveries.length).toBe(1);
+      await expect.poll(() => deliveries.length).toBe(2);
 
       await feed.release();
     } finally {

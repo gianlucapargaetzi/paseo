@@ -30,6 +30,15 @@ previews and paths from that token's push at `packages/server/src/server/push/`
 and keeps only the routing IDs above. Older daemons ignore it, so the app warns
 when a connected host lacks `server_info.features.pushNotificationHidePreviews`.
 
+## Who gets a notice
+
+The daemon pushes every notice at once. Presence (activity in the last 3
+minutes) only picks the one client that raises an in-app notification, and holds
+both back while a present, visible client shows that agent or terminal. Web and
+desktop report a window without focus as not visible: the desktop stays present
+through system idle time while the user works in another app. See
+`packages/server/src/server/agent-attention-policy.ts`.
+
 ## Native delivery
 
 Keep the router instance at module scope. Android's `singleTask` Activity can
@@ -65,8 +74,8 @@ read by Expo arrives under `userInfo.body`; simulator payloads must match:
 An Android FCM launch intent needs `google.message_id` and a JSON `body` extra.
 An arbitrary Activity launch with data extras does not exercise Expo's FCM path.
 
-Foreground pushes remain in Notification Center without a banner or sound.
-This preserves notifications sent with stale presence information.
+Foreground pushes remain in Notification Center without a banner or sound. A
+phone in use on another chat therefore shows nothing on screen.
 
 Native clients have no DOM events, so presence comes from `@/hooks/native-user-activity`: touches on the root `GestureHandlerRootView` and edits in the native `EditingTextInput` refresh `lastActivityAt`. Touches inside a native `Modal` open a separate window and do not reach the root.
 
