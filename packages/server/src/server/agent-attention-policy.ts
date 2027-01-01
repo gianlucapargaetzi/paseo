@@ -23,7 +23,7 @@ interface ComputeNotificationPlanInput {
   // A present, app-visible client focused on the attention target suppresses the
   // notification entirely. Pass null when the target should not suppress notifications.
   focusTarget: AttentionFocusTarget | null;
-  // Whether a push notification is allowed when no client is present.
+  // Whether the attention reason may be pushed at all.
   pushEligible: boolean;
   nowMs: number;
 }
@@ -70,15 +70,13 @@ export function computeNotificationPlan({
     }
   }
 
-  if (mostRecentPresentIndex !== null) {
-    return {
-      inAppRecipientIndex: mostRecentPresentIndex,
-      shouldPush: false,
-      suppressedByFocus: false,
-    };
-  }
-
-  return { inAppRecipientIndex: null, shouldPush: pushEligible, suppressedByFocus: false };
+  // Presence picks the in-app recipient. It does not hold the push back: the phone hears
+  // about it at once, also while the user is active elsewhere.
+  return {
+    inAppRecipientIndex: mostRecentPresentIndex,
+    shouldPush: pushEligible,
+    suppressedByFocus: false,
+  };
 }
 
 export function isPushEligibleAttentionReason(_reason: AgentAttentionReason): boolean {

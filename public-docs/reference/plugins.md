@@ -1052,7 +1052,7 @@ Cleanup can be async. Release timers, watchers, sockets, and other resources cre
 
 ## Notifications {#notifications}
 
-**Requires Paseo 0.18.** Call `server.notifications.send()` from a server hook, RPC handler, or background watcher—or `notifications.send()` from an [agent tool](#attach-tools-to-agents) via `AgentToolContext`—to notify the user on their active desktop/web client or via mobile push when away.
+**Requires Paseo 0.18.** Call `server.notifications.send()` from a server hook, RPC handler, or background watcher—or `notifications.send()` from an [agent tool](#attach-tools-to-agents) via `AgentToolContext`—to notify the user on their active desktop/web client and via mobile push.
 
 ```ts
 // index.server.ts
@@ -1104,7 +1104,7 @@ Invalid fields, an empty `title`, or `open`/`data` larger than 1,024 UTF-8 bytes
 
 Paseo suppresses a notification only when `open.type` is `"agent"` and a desktop or web app meets all of these:
 
-- It is visible and focused on that agent.
+- Its window has focus and shows that agent.
 - The user was active in it in the last 3 minutes.
 
 The iOS and Android apps do not count. A suppressed notification raises no system notification and sends no push. It counts against the rate limit and does not use up `key`, so the same send is delivered after the user looks away. Paseo does not retry it for you.

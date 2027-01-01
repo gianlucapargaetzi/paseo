@@ -22,6 +22,8 @@ export interface ClientActivityTrackerInput {
   initialFocusedAgentId: string | null;
   initialFocusedTerminalId: string | null;
   initialAppVisible: boolean;
+  // An open window without focus is reported as not visible: the user is in another app.
+  isWindowFocused?: () => boolean;
   now: () => number;
   onAppResumed?: (awayMs: number) => void;
 }
@@ -55,7 +57,7 @@ export function createClientActivityTracker(
       focusedAgentId,
       focusedTerminalId,
       lastActivityAt: new Date(lastActivityAtMs).toISOString(),
-      appVisible,
+      appVisible: appVisible && (input.isWindowFocused?.() ?? true),
       appVisibilityChangedAt: new Date(appVisibilityChangedAtMs).toISOString(),
     });
   }

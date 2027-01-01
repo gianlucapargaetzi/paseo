@@ -217,7 +217,16 @@ function createOpenSocket() {
   };
 }
 
-function connectClient(server: VoiceAssistantWebSocketServer, subscribed = true) {
+function connectClient(
+  server: VoiceAssistantWebSocketServer,
+  subscribed = true,
+  activity: {
+    appVisible: boolean;
+    focusedAgentId: string | null;
+    focusedTerminalId: string | null;
+    lastActivityAt: Date;
+  } | null = null,
+) {
   const ws = createOpenSocket();
   const delivery = new SessionDelivery(() => {});
   delivery.attach(ws, false);
@@ -226,7 +235,7 @@ function connectClient(server: VoiceAssistantWebSocketServer, subscribed = true)
     session: {
       delivery,
       wantsSourceNotification: () => true,
-      getClientActivity: vi.fn(() => null),
+      getClientActivity: vi.fn(() => activity),
       subscribesToTerminalDirectory: vi.fn(async () => subscribed),
     },
     clientId: "client-test",
@@ -528,6 +537,44 @@ describe("VoiceAssistantWebSocketServer terminal attention notifications", () =>
       reason: "finished",
     });
   });
+
+  it.each([
+    { view: "another terminal", focusedTerminalId: "term-2", appVisible: true, pushes: 1 },
+    {
+      view: "the terminal in a hidden app",
+      focusedTerminalId: "term-1",
+      appVisible: false,
+      pushes: 1,
+    },
+    { view: "the terminal", focusedTerminalId: "term-1", appVisible: true, pushes: 0 },
+  ])(
+    "sends $pushes push while the active user views $view",
+    async ({ focusedTerminalId, appVisible, pushes }) => {
+      const { manager, emit } = createTerminalManager();
+      const { server, pushNotifications } = createServer(
+        manager,
+        createWorkspaceRegistry([workspaceRecord()]),
+      );
+      connectClient(server, true, {
+        appVisible,
+        focusedAgentId: null,
+        focusedTerminalId,
+        lastActivityAt: new Date(),
+      });
+
+      emit(
+        transition({
+          previousState: "working",
+          previousChangedAt: 0,
+          state: "idle",
+          changedAt: 15000,
+        }),
+      );
+      await flushAsync();
+
+      expect(pushNotifications.sent).toHaveLength(pushes);
+    },
+  );
 
   it("filters terminal needs_input and finished pushes per token preferences", async () => {
     const home = mkdtempSync(path.join(tmpdir(), "paseo-ws-terminal-prefs-"));

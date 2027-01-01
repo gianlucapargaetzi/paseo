@@ -384,7 +384,7 @@ describe("VoiceAssistantWebSocketServer notification payloads", () => {
 
     expect(readAttentionRequiredMessage(electronWs).shouldNotify).toBe(true);
     expect(readAttentionRequiredMessage(firefoxWs).shouldNotify).toBe(false);
-    expect(pushNotifications.sent).toEqual([]);
+    expect(pushNotifications.sent).toHaveLength(1);
   });
 
   it("pushes non-error attention when the only connected client has never sent a heartbeat", async () => {
