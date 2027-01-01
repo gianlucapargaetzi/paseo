@@ -412,16 +412,18 @@ export const LeftSidebar = memo(function LeftSidebar({ active }: { active: boole
         <>
           {!isCompactLayout ? <DesktopSidebarNavRows onBeforeNavigate={closeSidebar} /> : null}
 
-          <SidebarListTopScrimProvider height={desktopTopScrimHeight}>
-            <SidebarWorkspaceBody
-              active={active}
-              closeSidebar={closeSidebar}
-              leading={listLeading}
-              onAddProject={handleOpenProject}
-              onImportSession={openImportSession}
-              parentGestureRef={closeGestureRef}
-            />
-          </SidebarListTopScrimProvider>
+          <View style={isCompactLayout ? styles.workspaceArea : styles.desktopWorkspaceArea}>
+            <SidebarListTopScrimProvider height={desktopTopScrimHeight}>
+              <SidebarWorkspaceBody
+                active={active}
+                closeSidebar={closeSidebar}
+                leading={listLeading}
+                onAddProject={handleOpenProject}
+                onImportSession={openImportSession}
+                parentGestureRef={closeGestureRef}
+              />
+            </SidebarListTopScrimProvider>
+          </View>
 
           {!isCompactLayout ? <SidebarCalloutSlot /> : null}
 
@@ -985,6 +987,16 @@ const styles = StyleSheet.create((theme) => ({
   sidebarHeaderGroup: {
     gap: 2,
     paddingBottom: theme.spacing[1.5],
+  },
+  workspaceArea: {
+    flex: 1,
+    minHeight: 0,
+  },
+  // Room for the list header, a project row and a workspace row. In a low window the nav block, which scrolls,
+  // gives up the height instead of the list, whatever the footer holds.
+  desktopWorkspaceArea: {
+    flex: 1,
+    minHeight: 128,
   },
   // The nav block caps at half the sidebar; a long item list scrolls inside the
   // cap instead of crowding the workspace list off a short screen.
