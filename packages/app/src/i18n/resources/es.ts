@@ -1435,6 +1435,11 @@ export const es: TranslationResources = {
     },
   },
   sidebar: {
+    afk: {
+      label: "AFK",
+      on: "Activado: el teléfono recibe todo",
+      off: "Desactivado",
+    },
     view: {
       failed: "No se pudo cargar la vista de la barra lateral.",
       useDefault: "Usar vista predeterminada",

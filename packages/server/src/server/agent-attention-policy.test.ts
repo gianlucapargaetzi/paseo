@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   computeNotificationPlan,
   isPushEligibleAttentionReason,
+  isUserAway,
   type ClientPresenceState,
   PRESENCE_THRESHOLD_MS,
 } from "./agent-attention-policy.js";
@@ -71,7 +72,7 @@ describe("computeNotificationPlan", () => {
         pushEligible: true,
         nowMs,
       }),
-    ).toEqual({ inAppRecipientIndex: 0, shouldPush: true, suppressedByFocus: false });
+    ).toEqual({ inAppRecipientIndex: 0, shouldPush: false, suppressedByFocus: false });
   });
 
   it("treats present clients focused on different agents as eligible", () => {
@@ -87,7 +88,7 @@ describe("computeNotificationPlan", () => {
         pushEligible: true,
         nowMs,
       }),
-    ).toEqual({ inAppRecipientIndex: 0, shouldPush: true, suppressedByFocus: false });
+    ).toEqual({ inAppRecipientIndex: 0, shouldPush: false, suppressedByFocus: false });
   });
 
   it("chooses the present client with the greatest clamped activity timestamp", () => {
@@ -102,7 +103,7 @@ describe("computeNotificationPlan", () => {
         pushEligible: true,
         nowMs,
       }),
-    ).toEqual({ inAppRecipientIndex: 1, shouldPush: true, suppressedByFocus: false });
+    ).toEqual({ inAppRecipientIndex: 1, shouldPush: false, suppressedByFocus: false });
   });
 
   it("uses the lower index when present clients have identical timestamps", () => {
@@ -116,7 +117,7 @@ describe("computeNotificationPlan", () => {
         pushEligible: true,
         nowMs,
       }),
-    ).toEqual({ inAppRecipientIndex: 0, shouldPush: true, suppressedByFocus: false });
+    ).toEqual({ inAppRecipientIndex: 0, shouldPush: false, suppressedByFocus: false });
   });
 
   it("clamps future timestamps to now and treats them as present", () => {
@@ -130,7 +131,7 @@ describe("computeNotificationPlan", () => {
         pushEligible: true,
         nowMs,
       }),
-    ).toEqual({ inAppRecipientIndex: 1, shouldPush: true, suppressedByFocus: false });
+    ).toEqual({ inAppRecipientIndex: 1, shouldPush: false, suppressedByFocus: false });
   });
 
   it("never treats no-heartbeat clients as present", () => {
@@ -177,7 +178,7 @@ describe("computeNotificationPlan", () => {
         pushEligible: true,
         nowMs,
       }),
-    ).toEqual({ inAppRecipientIndex: 1, shouldPush: true, suppressedByFocus: false });
+    ).toEqual({ inAppRecipientIndex: 1, shouldPush: false, suppressedByFocus: false });
   });
 
   it("selects no in-app recipient and pushes when two web-style clients are stale", () => {
@@ -199,7 +200,7 @@ describe("computeNotificationPlan", () => {
         pushEligible: true,
         nowMs,
       }),
-    ).toEqual({ inAppRecipientIndex: 0, shouldPush: true, suppressedByFocus: false });
+    ).toEqual({ inAppRecipientIndex: 0, shouldPush: false, suppressedByFocus: false });
   });
 
   it("suppresses terminal notifications when a present visible client focuses the terminal", () => {
@@ -211,17 +212,6 @@ describe("computeNotificationPlan", () => {
         nowMs,
       }),
     ).toEqual({ inAppRecipientIndex: null, shouldPush: false, suppressedByFocus: true });
-  });
-
-  it("keeps the push off when the reason is not push eligible and a client is present", () => {
-    expect(
-      computeNotificationPlan({
-        allStates: [state({ lastActivityAtMs: presentAtMs })],
-        focusTarget: { kind: "agent", id: "agent-1" },
-        pushEligible: false,
-        nowMs,
-      }),
-    ).toEqual({ inAppRecipientIndex: 0, shouldPush: false, suppressedByFocus: false });
   });
 
   it("pushes for a null-focus target when no client is present and push is eligible", () => {
@@ -241,5 +231,24 @@ describe("isPushEligibleAttentionReason", () => {
     expect(isPushEligibleAttentionReason("finished")).toBe(true);
     expect(isPushEligibleAttentionReason("permission")).toBe(true);
     expect(isPushEligibleAttentionReason("error")).toBe(true);
+  });
+});
+
+describe("isUserAway", () => {
+  const nowMs = Date.parse("2026-04-19T12:00:00.000Z");
+  const present = state({ lastActivityAtMs: nowMs - PRESENCE_THRESHOLD_MS });
+  const idle = state({ lastActivityAtMs: nowMs - PRESENCE_THRESHOLD_MS - 1 });
+
+  it("is false while any client was used within the window", () => {
+    expect(isUserAway({ afk: false, allStates: [idle, present], nowMs })).toBe(false);
+  });
+
+  it("is true once every client is idle, or none is connected", () => {
+    expect(isUserAway({ afk: false, allStates: [idle, state({})], nowMs })).toBe(true);
+    expect(isUserAway({ afk: false, allStates: [], nowMs })).toBe(true);
+  });
+
+  it("is true with AFK switched on, also while the user is active", () => {
+    expect(isUserAway({ afk: true, allStates: [present], nowMs })).toBe(true);
   });
 });

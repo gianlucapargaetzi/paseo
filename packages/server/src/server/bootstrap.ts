@@ -151,6 +151,7 @@ import { workspaceRegistryFiles } from "./workspace-registry-storage.js";
 import { CheckoutDiffManager } from "./checkout-diff-manager.js";
 import { ScheduleService } from "./schedule/service.js";
 import { DaemonConfigStore, type MutableDaemonConfig } from "./daemon-config-store.js";
+import { readAfkState, writeAfkState } from "./afk-state.js";
 import {
   resolveDaemonToolsFromConfigOptions,
   resolveDaemonToolsFromMutableConfig,
@@ -728,30 +729,40 @@ async function assemblePaseoDaemon({
       speechConfig: config.speech,
     });
   logger.info({ elapsed: elapsed() }, "Speech service created");
-  const daemonConfigStore = new DaemonConfigStore(config.paseoHome, initialMutableConfig, logger, {
-    relayEnabledMutable: config.relayEnabledMutable ?? true,
-    startupPersisted: config.configReload?.startupPersisted,
-    speech: createSpeechSettingsOwner({
-      paseoHome: config.paseoHome,
-      env: resolveReloadEnv(config),
-      speechService,
-    }),
-    reloadSource: {
-      resolve: (persisted) => {
-        const reloaded = resolveReloadableConfig(persisted, {
-          env: resolveReloadEnv(config),
-          cli: config.configReload?.cli,
-          relayEnabledFallback: config.configReload?.relayEnabledFallback,
-        });
-        return {
-          mutable: createInitialMutableDaemonConfig(reloaded),
-          listen: config.configReload
-            ? resolveListenAddress(resolveReloadEnv(config), config.configReload.cli, persisted)
-            : persisted.daemon?.listen,
-          overrideControlledPaths: reloaded.overrideControlledPaths,
-        };
+  const daemonConfigStore = new DaemonConfigStore(
+    config.paseoHome,
+    { ...initialMutableConfig, afk: await readAfkState(config.paseoHome) },
+    logger,
+    {
+      relayEnabledMutable: config.relayEnabledMutable ?? true,
+      startupPersisted: config.configReload?.startupPersisted,
+      speech: createSpeechSettingsOwner({
+        paseoHome: config.paseoHome,
+        env: resolveReloadEnv(config),
+        speechService,
+      }),
+      reloadSource: {
+        resolve: (persisted) => {
+          const reloaded = resolveReloadableConfig(persisted, {
+            env: resolveReloadEnv(config),
+            cli: config.configReload?.cli,
+            relayEnabledFallback: config.configReload?.relayEnabledFallback,
+          });
+          return {
+            mutable: createInitialMutableDaemonConfig(reloaded),
+            listen: config.configReload
+              ? resolveListenAddress(resolveReloadEnv(config), config.configReload.cli, persisted)
+              : persisted.daemon?.listen,
+            overrideControlledPaths: reloaded.overrideControlledPaths,
+          };
+        },
       },
     },
+  );
+  daemonConfigStore.onFieldChange("afk", (afk) => {
+    void writeAfkState(config.paseoHome, afk === true).catch((err) => {
+      logger.warn({ err }, "Failed to persist AFK mode");
+    });
   });
   const orchestrationSkills = createOrchestrationSkills(daemonConfigStore);
   void orchestrationSkills.autoUpdate().catch((error) => {

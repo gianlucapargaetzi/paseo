@@ -30,14 +30,18 @@ previews and paths from that token's push at `packages/server/src/server/push/`
 and keeps only the routing IDs above. Older daemons ignore it, so the app warns
 when a connected host lacks `server_info.features.pushNotificationHidePreviews`.
 
-## Who gets a notice
+## Away and AFK
 
-The daemon pushes every notice at once. Presence (activity in the last 3
-minutes) only picks the one client that raises an in-app notification, and holds
-both back while a present, visible client shows that agent or terminal. Web and
-desktop report a window without focus as not visible: the desktop stays present
-through system idle time while the user works in another app. See
-`packages/server/src/server/agent-attention-policy.ts`.
+The user is away with AFK mode on, or after 3 minutes without activity on any
+client. While away, every agent, terminal and plugin notice is pushed, also for a
+chat on screen and for agents started by other agents, and only the phone's
+"Enable notifications" switch filters it. The daemon's other rules for what counts
+as a notice still hold: one per unread finish, none while the agent awaits others,
+none for internal or background agents.
+
+AFK mode is `afk` in the daemon config, kept in `$PASEO_HOME/afk.json`.
+`config.json` rejects unknown daemon keys, so an older daemon would not start with
+it there.
 
 ## Native delivery
 
@@ -74,8 +78,8 @@ read by Expo arrives under `userInfo.body`; simulator payloads must match:
 An Android FCM launch intent needs `google.message_id` and a JSON `body` extra.
 An arbitrary Activity launch with data extras does not exercise Expo's FCM path.
 
-Foreground pushes remain in Notification Center without a banner or sound. A
-phone in use on another chat therefore shows nothing on screen.
+Foreground pushes remain in Notification Center without a banner or sound.
+This preserves notifications sent with stale presence information.
 
 Native clients have no DOM events, so presence comes from `@/hooks/native-user-activity`: touches on the root `GestureHandlerRootView` and edits in the native `EditingTextInput` refresh `lastActivityAt`. Touches inside a native `Modal` open a separate window and do not reach the root.
 

@@ -1387,6 +1387,11 @@ export const zhCN: TranslationResources = {
     },
   },
   sidebar: {
+    afk: {
+      label: "离开模式",
+      on: "开启：手机接收所有通知",
+      off: "关闭",
+    },
     view: {
       failed: "无法加载侧边栏视图。",
       useDefault: "使用默认视图",

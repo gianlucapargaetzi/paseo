@@ -1409,6 +1409,11 @@ export const en = {
     },
   },
   sidebar: {
+    afk: {
+      label: "AFK",
+      on: "On: phone gets everything",
+      off: "Off",
+    },
     view: {
       failed: "Sidebar view failed to load.",
       useDefault: "Use default view",

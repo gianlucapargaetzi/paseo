@@ -553,6 +553,8 @@ export interface AgentAttentionEvent {
   provider: AgentProvider;
   reason: "finished" | "error" | "permission";
   finishedTurnId?: string;
+  /** Started by another agent; such a notice reaches only a user who is away. */
+  delegated: boolean;
   /** When the agent's current unread attention started; null when the agent is read. */
   attentionTimestamp: Date | null;
 }
@@ -9183,10 +9185,6 @@ export class AgentManager {
     reason: "finished" | "error" | "permission",
     finishedTurnId?: string,
   ): void {
-    if (isDelegatedAgent(agent)) {
-      return;
-    }
-
     // A handoff and the final reply can share one unread timestamp. Save the
     // notification for the reply, without changing unread state or worker delivery.
     // Independent background tasks and PR watches stay outside #13128 suppression.
@@ -9198,6 +9196,7 @@ export class AgentManager {
       agentId: agent.id,
       provider: agent.provider,
       reason,
+      delegated: isDelegatedAgent(agent),
       ...(finishedTurnId === undefined ? {} : { finishedTurnId }),
       attentionTimestamp: agent.attention.requiresAttention
         ? agent.attention.attentionTimestamp

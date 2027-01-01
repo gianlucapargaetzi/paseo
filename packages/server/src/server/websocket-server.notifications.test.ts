@@ -117,7 +117,9 @@ function createServer(
     })),
     ...agentManagerOverrides,
   };
+  const daemonConfig = { afk: false };
   const daemonConfigStore = {
+    get: vi.fn(() => daemonConfig),
     onApply: vi.fn(() => () => {}),
     onChange: vi.fn(() => () => {}),
   };
@@ -166,7 +168,7 @@ function createServer(
     createProviderSnapshotManagerStub().manager,
   );
 
-  return { server, agentManager, pushNotifications };
+  return { server, agentManager, daemonConfig, pushNotifications };
 }
 
 function createOpenSocket() {
@@ -384,7 +386,7 @@ describe("VoiceAssistantWebSocketServer notification payloads", () => {
 
     expect(readAttentionRequiredMessage(electronWs).shouldNotify).toBe(true);
     expect(readAttentionRequiredMessage(firefoxWs).shouldNotify).toBe(false);
-    expect(pushNotifications.sent).toHaveLength(1);
+    expect(pushNotifications.sent).toEqual([]);
   });
 
   it("pushes non-error attention when the only connected client has never sent a heartbeat", async () => {
@@ -431,7 +433,7 @@ describe("VoiceAssistantWebSocketServer notification payloads", () => {
     ]);
   });
 
-  it("filters agent finished, permission, and error pushes per token preferences", async () => {
+  it("sends away pushes to every enabled phone, whatever its event preferences", async () => {
     const home = mkdtempSync(path.join(tmpdir(), "paseo-ws-agent-prefs-"));
     try {
       const deliveries: Array<{ tokens: string[]; payload: PushPayload }> = [];
@@ -477,9 +479,18 @@ describe("VoiceAssistantWebSocketServer notification payloads", () => {
       });
 
       expect(deliveries.map((d) => ({ tokens: d.tokens, reason: d.payload.data.reason }))).toEqual([
-        { tokens: ["ExponentPushToken[phone-finished-only]"], reason: "finished" },
-        { tokens: ["ExponentPushToken[phone-default]"], reason: "permission" },
-        { tokens: ["ExponentPushToken[phone-default]"], reason: "error" },
+        {
+          tokens: ["ExponentPushToken[phone-default]", "ExponentPushToken[phone-finished-only]"],
+          reason: "finished",
+        },
+        {
+          tokens: ["ExponentPushToken[phone-default]", "ExponentPushToken[phone-finished-only]"],
+          reason: "permission",
+        },
+        {
+          tokens: ["ExponentPushToken[phone-default]", "ExponentPushToken[phone-finished-only]"],
+          reason: "error",
+        },
       ]);
     } finally {
       rmSync(home, { recursive: true, force: true });
@@ -588,5 +599,60 @@ describe("VoiceAssistantWebSocketServer notification payloads", () => {
       attentionTimestamp: unreadFinish,
     });
     expect(pushNotifications.sent).toHaveLength(CAP + 7);
+  });
+});
+
+describe("VoiceAssistantWebSocketServer AFK mode", () => {
+  const watching = () => ({
+    deviceType: "web" as const,
+    appVisible: true,
+    focusedAgentId: "agent-1",
+    lastActivityAt: new Date(),
+  });
+
+  function finished(server: VoiceAssistantWebSocketServer, delegated: boolean) {
+    return asInternals<WebSocketServerInternals>(server).broadcastAgentAttention({
+      agentId: "agent-1",
+      provider: "claude",
+      reason: "finished",
+      delegated,
+      // Two unread finishes of one agent; the same start time would count as one.
+      attentionTimestamp: new Date(delegated ? 2_000 : 1_000),
+    });
+  }
+
+  it("keeps a chat in view and a delegated agent quiet while the user is here", async () => {
+    const { server, pushNotifications } = createServer();
+    const ws = connectClient(server, watching());
+
+    await finished(server, false);
+    ws.send.mockClear();
+    await finished(server, true);
+
+    expect(pushNotifications.sent).toHaveLength(0);
+    expect(ws.send).not.toHaveBeenCalled();
+  });
+
+  it("pushes a chat in view and a delegated agent with AFK on", async () => {
+    const { server, daemonConfig, pushNotifications } = createServer();
+    const ws = connectClient(server, watching());
+    daemonConfig.afk = true;
+
+    await finished(server, false);
+    ws.send.mockClear();
+    await finished(server, true);
+
+    expect(pushNotifications.sent).toHaveLength(2);
+    // The phone hears about the delegated agent; clients never do.
+    expect(ws.send).not.toHaveBeenCalled();
+  });
+
+  it("pushes a delegated agent once every client is idle", async () => {
+    const { server, pushNotifications } = createServer();
+    connectClient(server, { ...watching(), lastActivityAt: new Date(Date.now() - 181_000) });
+
+    await finished(server, true);
+
+    expect(pushNotifications.sent).toHaveLength(1);
   });
 });

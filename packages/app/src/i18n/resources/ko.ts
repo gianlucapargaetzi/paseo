@@ -1405,6 +1405,11 @@ export const ko: TranslationResources = {
     },
   },
   sidebar: {
+    afk: {
+      label: "AFK",
+      on: "켜짐: 모든 알림을 휴대폰으로",
+      off: "꺼짐",
+    },
     view: {
       failed: "사이드바 보기를 불러오지 못했습니다.",
       useDefault: "기본 보기 사용",

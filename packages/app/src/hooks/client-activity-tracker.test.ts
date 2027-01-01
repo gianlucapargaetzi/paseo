@@ -67,7 +67,6 @@ function buildTracker(
     initialFocusedAgentId: overrides.initialFocusedAgentId ?? "agent-1",
     initialFocusedTerminalId: overrides.initialFocusedTerminalId ?? null,
     initialAppVisible: overrides.initialAppVisible ?? true,
-    isWindowFocused: overrides.isWindowFocused,
     now: clock.now,
     onAppResumed: overrides.onAppResumed,
   });
@@ -253,29 +252,5 @@ describe("client activity tracker", () => {
     tracker.setFocusedAgentId("agent-2");
 
     expect(client.recordedHeartbeats).toHaveLength(0);
-  });
-});
-
-describe("window focus", () => {
-  it("reports an open window without focus as not visible", () => {
-    let focused = true;
-    const { tracker, client } = buildTracker({ isWindowFocused: () => focused });
-
-    focused = false;
-    tracker.sendHeartbeat();
-    expect(client.latest().appVisible).toBe(false);
-
-    focused = true;
-    tracker.sendHeartbeat();
-    expect(client.latest().appVisible).toBe(true);
-  });
-
-  it("keeps a hidden app not visible even with window focus", () => {
-    const { tracker, client } = buildTracker({ isWindowFocused: () => true });
-
-    tracker.notifyAppVisibility(false);
-    tracker.sendHeartbeat();
-
-    expect(client.latest().appVisible).toBe(false);
   });
 });

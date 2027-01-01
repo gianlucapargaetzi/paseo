@@ -1421,6 +1421,11 @@ export const ru: TranslationResources = {
     },
   },
   sidebar: {
+    afk: {
+      label: "AFK",
+      on: "Вкл.: всё приходит на телефон",
+      off: "Выкл.",
+    },
     view: {
       failed: "Не удалось загрузить вид боковой панели.",
       useDefault: "Использовать стандартный вид",

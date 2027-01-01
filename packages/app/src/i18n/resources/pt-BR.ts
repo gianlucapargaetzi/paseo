@@ -1425,6 +1425,11 @@ export const ptBR: TranslationResources = {
     },
   },
   sidebar: {
+    afk: {
+      label: "AFK",
+      on: "Ligado: o celular recebe tudo",
+      off: "Desligado",
+    },
     view: {
       failed: "Não foi possível carregar a visualização da barra lateral.",
       useDefault: "Usar visualização padrão",

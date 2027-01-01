@@ -522,6 +522,7 @@ function pickToolsPatch(
 
 function pickSupportedPatchFields(patch: MutableDaemonConfigPatch): SupportedMutableConfigPatch {
   return {
+    ...(patch.afk !== undefined ? { afk: patch.afk } : {}),
     ...pickRelayPatch(patch.relay),
     ...pickToolsPatch(patch.tools),
     usage: patch.usage,
@@ -840,6 +841,8 @@ export class DaemonConfigStore {
         source: "stored",
       }),
       plugins: this.current.plugins,
+      // Kept outside config.json (see afk-state.ts), so a reload must not drop it.
+      afk: this.current.afk,
       ...this.readSpeech(persisted),
     });
     assertPluginsDisableAllowed(desired);

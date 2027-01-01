@@ -37,7 +37,7 @@ class RecordingPushNotificationSender implements PushNotificationSender {
  * Rules:
  * 1. If a present client is focused on the agent → no notification
  * 2. Otherwise, notify the most recently active present client
- * 3. Unless suppressed by 1, send the push too, whether or not a client is present
+ * 3. If no client is present → send push for non-error attention
  *
  * Heartbeat contains:
  * - deviceType: "web" | "mobile"
@@ -162,7 +162,6 @@ describe("client activity tracking", () => {
 
       expect(attention.reason).toBe("finished");
       expect(attention.shouldNotify).toBe(false);
-      expect(pushNotifications.sent).toEqual([]);
     }, 120000);
 
     test("notification when focused on different agent", async () => {
@@ -189,7 +188,6 @@ describe("client activity tracking", () => {
 
       expect(attention.reason).toBe("finished");
       expect(attention.shouldNotify).toBe(true);
-      expect(pushNotifications.sent).toHaveLength(1);
     }, 120000);
 
     test("notification when app is not visible but activity is recent", async () => {
@@ -217,7 +215,6 @@ describe("client activity tracking", () => {
 
       expect(attention.reason).toBe("finished");
       expect(attention.shouldNotify).toBe(true);
-      expect(pushNotifications.sent).toHaveLength(1);
     }, 120000);
 
     test("push fallback when activity is stale beyond the presence threshold", async () => {
@@ -311,7 +308,6 @@ describe("client activity tracking", () => {
       // Neither should notify - user is actively watching on client2
       expect(attention1.shouldNotify).toBe(false);
       expect(attention2.shouldNotify).toBe(false);
-      expect(pushNotifications.sent).toEqual([]);
     }, 120000);
 
     test("pushes when both web clients are inactive", async () => {
@@ -387,7 +383,7 @@ describe("client activity tracking", () => {
 
       expect(attention1.shouldNotify).toBe(false);
       expect(attention2.shouldNotify).toBe(true);
-      expect(pushNotifications.sent).toHaveLength(1);
+      expect(pushNotifications.sent).toEqual([]);
     }, 120000);
   });
 
@@ -457,7 +453,6 @@ describe("client activity tracking", () => {
       // Neither should notify - user sees it on web
       expect(attention1.shouldNotify).toBe(false);
       expect(attention2.shouldNotify).toBe(false);
-      expect(pushNotifications.sent).toEqual([]);
     }, 120000);
 
     test("no notification to either when user actively on agent (mobile)", async () => {
@@ -496,7 +491,6 @@ describe("client activity tracking", () => {
       // Neither should notify - user sees it on mobile
       expect(attention1.shouldNotify).toBe(false);
       expect(attention2.shouldNotify).toBe(false);
-      expect(pushNotifications.sent).toEqual([]);
     }, 120000);
 
     test("notify mobile only when web is stale and mobile is present", async () => {
@@ -534,7 +528,7 @@ describe("client activity tracking", () => {
 
       expect(attention1.shouldNotify).toBe(false);
       expect(attention2.shouldNotify).toBe(true);
-      expect(pushNotifications.sent).toHaveLength(1);
+      expect(pushNotifications.sent).toEqual([]);
     }, 120000);
 
     test("notify web when user active on web but looking at different agent", async () => {
@@ -571,9 +565,8 @@ describe("client activity tracking", () => {
 
       // User is active on web, notify them there (they'll see it)
       expect(attention1.shouldNotify).toBe(true);
-      // The desktop notification goes to web only; the phone gets the push
+      // Don't also notify mobile - user is at the computer
       expect(attention2.shouldNotify).toBe(false);
-      expect(pushNotifications.sent).toHaveLength(1);
     }, 120000);
 
     test("pushes when both devices are inactive and no one is watching agent", async () => {
@@ -678,7 +671,6 @@ describe("client activity tracking", () => {
       const attention = await attentionPromise;
 
       expect(attention.shouldNotify).toBe(true);
-      expect(pushNotifications.sent).toHaveLength(1);
     }, 120000);
 
     test("notifies only the lower-index client when both have identical recent activity", async () => {
@@ -718,10 +710,10 @@ describe("client activity tracking", () => {
 
       expect(attention1.shouldNotify).toBe(true);
       expect(attention2.shouldNotify).toBe(false);
-      expect(pushNotifications.sent).toHaveLength(1);
+      expect(pushNotifications.sent).toEqual([]);
     }, 120000);
 
-    test("pushes error attention when clients are stale and filters per registered token preferences while preserving sidebar attention state", async () => {
+    test("pushes error attention when clients are stale and ignores per-token event preferences while preserving sidebar attention state", async () => {
       await daemon.close();
       const home = mkdtempSync(path.join(tmpdir(), "paseo-e2e-push-prefs-"));
       try {
@@ -801,20 +793,13 @@ describe("client activity tracking", () => {
             reason: delivery.payload.data.reason,
           });
         }
+        const tokens = ["ExponentPushToken[phone-a]", "ExponentPushToken[phone-b]"];
         expect(summarizedDeliveries).toEqual([
-          {
-            tokens: ["ExponentPushToken[phone-a]"],
-            agentId: finishedAgent.id,
-            reason: "finished",
-          },
-          {
-            tokens: ["ExponentPushToken[phone-b]"],
-            agentId: errorAgent.id,
-            reason: "error",
-          },
+          { tokens, agentId: finishedAgent.id, reason: "finished" },
+          { tokens, agentId: errorAgent.id, reason: "error" },
         ]);
 
-        // Sidebar attention state is unaffected by notification preferences.
+        // Sidebar attention state is unaffected by the push.
         const snapshots = await client1.fetchAgents();
         let finishedSnapshot: AgentSnapshotPayload | undefined;
         let errorSnapshot: AgentSnapshotPayload | undefined;

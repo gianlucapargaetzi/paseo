@@ -1410,6 +1410,11 @@ export const ar: TranslationResources = {
     },
   },
   sidebar: {
+    afk: {
+      label: "AFK",
+      on: "مفعّل: يستلم الهاتف كل شيء",
+      off: "متوقف",
+    },
     view: {
       failed: "تعذر تحميل عرض الشريط الجانبي.",
       useDefault: "استخدام العرض الافتراضي",

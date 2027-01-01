@@ -288,4 +288,28 @@ describe("push notifications", () => {
 
     expect(delivered).toEqual([{ ...expected, body: "Open Paseo to view." }]);
   });
+
+  it("keeps only the master switch when event preferences are ignored", async () => {
+    const home = mkdtempSync(path.join(tmpdir(), "paseo-push-notifications-"));
+    homes.push(home);
+    const delivered: string[][] = [];
+    const pushNotifications = createPushNotifications({
+      logger: createLogger(),
+      filePath: path.join(home, "push-tokens.json"),
+      deliver: async (tokens) => {
+        delivered.push(tokens);
+      },
+    });
+    pushNotifications.renew("ExponentPushToken[defaults]", DEFAULT_NOTIFICATION_PREFERENCES);
+    pushNotifications.renew("ExponentPushToken[off]", {
+      ...DEFAULT_NOTIFICATION_PREFERENCES,
+      enabled: false,
+    });
+    const kind = { kind: "agent", reason: "finished" } as const;
+
+    await pushNotifications.send({ title: "t", body: "b" }, kind);
+    await pushNotifications.send({ title: "t", body: "b" }, kind, { ignoreEventPreferences: true });
+
+    expect(delivered).toEqual([["ExponentPushToken[defaults]"]]);
+  });
 });

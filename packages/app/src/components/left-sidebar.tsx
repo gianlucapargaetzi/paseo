@@ -52,6 +52,7 @@ import {
   FooterIconButton,
   IconTooltipContent,
 } from "@/components/sidebar/sidebar-footer-icon-button";
+import { SidebarAfkToggle } from "@/components/sidebar/sidebar-afk-toggle";
 import { SidebarHelpMenu } from "@/components/sidebar/sidebar-help-menu";
 import { SidebarHostPicker } from "@/components/sidebar/sidebar-host-picker";
 import {
@@ -804,6 +805,7 @@ export function SidebarFooter({
           visibleItems={footerItems.filter((item) => !iconKeys.includes(item.key))}
           onBeforeNavigate={onBeforeNavigate}
         />
+        <SidebarAfkToggle />
         <View
           ref={iconLineRef}
           collapsable={false}

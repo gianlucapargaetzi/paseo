@@ -1412,6 +1412,11 @@ export const ja: TranslationResources = {
     },
   },
   sidebar: {
+    afk: {
+      label: "AFK",
+      on: "オン: すべてスマホに通知",
+      off: "オフ",
+    },
     view: {
       failed: "サイドバーのビューを読み込めませんでした。",
       useDefault: "デフォルトのビューを使用",

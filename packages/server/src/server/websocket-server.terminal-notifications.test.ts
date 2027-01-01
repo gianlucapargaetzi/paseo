@@ -155,7 +155,9 @@ function createServer(
       },
     })),
   };
+  const daemonConfig = { afk: false };
   const daemonConfigStore = {
+    get: vi.fn(() => daemonConfig),
     onApply: vi.fn(() => () => {}),
     onChange: vi.fn(() => () => {}),
   };
@@ -217,16 +219,7 @@ function createOpenSocket() {
   };
 }
 
-function connectClient(
-  server: VoiceAssistantWebSocketServer,
-  subscribed = true,
-  activity: {
-    appVisible: boolean;
-    focusedAgentId: string | null;
-    focusedTerminalId: string | null;
-    lastActivityAt: Date;
-  } | null = null,
-) {
+function connectClient(server: VoiceAssistantWebSocketServer, subscribed = true) {
   const ws = createOpenSocket();
   const delivery = new SessionDelivery(() => {});
   delivery.attach(ws, false);
@@ -235,7 +228,7 @@ function connectClient(
     session: {
       delivery,
       wantsSourceNotification: () => true,
-      getClientActivity: vi.fn(() => activity),
+      getClientActivity: vi.fn(() => null),
       subscribesToTerminalDirectory: vi.fn(async () => subscribed),
     },
     clientId: "client-test",
@@ -538,45 +531,7 @@ describe("VoiceAssistantWebSocketServer terminal attention notifications", () =>
     });
   });
 
-  it.each([
-    { view: "another terminal", focusedTerminalId: "term-2", appVisible: true, pushes: 1 },
-    {
-      view: "the terminal in a hidden app",
-      focusedTerminalId: "term-1",
-      appVisible: false,
-      pushes: 1,
-    },
-    { view: "the terminal", focusedTerminalId: "term-1", appVisible: true, pushes: 0 },
-  ])(
-    "sends $pushes push while the active user views $view",
-    async ({ focusedTerminalId, appVisible, pushes }) => {
-      const { manager, emit } = createTerminalManager();
-      const { server, pushNotifications } = createServer(
-        manager,
-        createWorkspaceRegistry([workspaceRecord()]),
-      );
-      connectClient(server, true, {
-        appVisible,
-        focusedAgentId: null,
-        focusedTerminalId,
-        lastActivityAt: new Date(),
-      });
-
-      emit(
-        transition({
-          previousState: "working",
-          previousChangedAt: 0,
-          state: "idle",
-          changedAt: 15000,
-        }),
-      );
-      await flushAsync();
-
-      expect(pushNotifications.sent).toHaveLength(pushes);
-    },
-  );
-
-  it("filters terminal needs_input and finished pushes per token preferences", async () => {
+  it("sends away terminal pushes to every enabled phone, whatever its event preferences", async () => {
     const home = mkdtempSync(path.join(tmpdir(), "paseo-ws-terminal-prefs-"));
     try {
       const deliveries: Array<{ tokens: string[]; title: string }> = [];
@@ -623,9 +578,18 @@ describe("VoiceAssistantWebSocketServer terminal attention notifications", () =>
       await flushAsync();
 
       expect(deliveries).toEqual([
-        { tokens: ["ExponentPushToken[phone-default]"], title: "Terminal needs input" },
         {
-          tokens: ["ExponentPushToken[phone-terminal-finished]"],
+          tokens: [
+            "ExponentPushToken[phone-default]",
+            "ExponentPushToken[phone-terminal-finished]",
+          ],
+          title: "Terminal needs input",
+        },
+        {
+          tokens: [
+            "ExponentPushToken[phone-default]",
+            "ExponentPushToken[phone-terminal-finished]",
+          ],
           title: "Terminal finished",
         },
       ]);

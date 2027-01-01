@@ -345,6 +345,8 @@ export const MutableDaemonConfigSchema = z
     providers: z.record(z.string(), MutableDaemonProviderConfigSchema).default({}),
     metadataGeneration: MutableMetadataGenerationConfigSchema.default({ providers: [] }),
     autoArchiveAfterMerge: z.boolean().default(false),
+    // COMPAT(afkMode): added in v0.22.4, optional while older daemons omit it.
+    afk: z.boolean().optional(),
     enableTerminalAgentHooks: z.boolean().default(false),
     // COMPAT(idleRuntimeCleanupSetting): added in v0.13.0, keep optional while old daemons are supported.
     // Persisted host-wide value, applied live by the daemon.
@@ -380,6 +382,7 @@ export const MutableDaemonConfigPatchSchema = z
     removeProviders: z.array(z.string().min(1)).optional(),
     metadataGeneration: MutableMetadataGenerationConfigPatchSchema.optional(),
     autoArchiveAfterMerge: z.boolean().optional(),
+    afk: z.boolean().optional(),
     enableTerminalAgentHooks: z.boolean().optional(),
     idleRuntimeCleanup: z.boolean().optional(),
     resumeOnStartup: z.boolean().optional(),
@@ -4609,6 +4612,8 @@ export const ServerInfoStatusPayloadSchema = z
         pushNotificationPreferences: z.boolean().optional(),
         // COMPAT(pushNotificationHidePreviews): added in v0.22.0, remove gate after 2027-06-18.
         pushNotificationHidePreviews: z.boolean().optional(),
+        // COMPAT(afkMode): added in v0.22.4, remove gate after 2027-07-01.
+        afkMode: z.boolean().optional(),
         // COMPAT(plugins): added in v0.3.0, remove gate after 2027-08-07.
         plugins: z.boolean().optional(),
         // COMPAT(pluginManagement): added in v0.4.0, remove gate after 2027-08-14.

@@ -23,8 +23,10 @@ interface ComputeNotificationPlanInput {
   // A present, app-visible client focused on the attention target suppresses the
   // notification entirely. Pass null when the target should not suppress notifications.
   focusTarget: AttentionFocusTarget | null;
-  // Whether the attention reason may be pushed at all.
+  // Whether a push notification is allowed when no client is present.
   pushEligible: boolean;
+  // An away user gets the push whatever is on screen. The in-app notification is unchanged.
+  away?: boolean;
   nowMs: number;
 }
 
@@ -41,10 +43,27 @@ function isFocusedOnTarget(
   return state.focusedTerminalId === target.id;
 }
 
+// The user is away when they switched AFK on, or touched no client within the presence window.
+export function isUserAway(input: {
+  afk: boolean;
+  allStates: ClientPresenceState[];
+  nowMs: number;
+}): boolean {
+  return (
+    input.afk ||
+    !input.allStates.some(
+      (state) =>
+        state.lastActivityAtMs !== null &&
+        input.nowMs - state.lastActivityAtMs <= PRESENCE_THRESHOLD_MS,
+    )
+  );
+}
+
 export function computeNotificationPlan({
   allStates,
   focusTarget,
   pushEligible,
+  away = false,
   nowMs,
 }: ComputeNotificationPlanInput): NotificationPlan {
   let mostRecentPresentIndex: number | null = null;
@@ -61,7 +80,7 @@ export function computeNotificationPlan({
     }
 
     if (state.appVisible && isFocusedOnTarget(state, focusTarget)) {
-      return { inAppRecipientIndex: null, shouldPush: false, suppressedByFocus: true };
+      return { inAppRecipientIndex: null, shouldPush: away, suppressedByFocus: !away };
     }
 
     if (clampedActivityAtMs > mostRecentPresentAtMs) {
@@ -70,13 +89,15 @@ export function computeNotificationPlan({
     }
   }
 
-  // Presence picks the in-app recipient. It does not hold the push back: the phone hears
-  // about it at once, also while the user is active elsewhere.
-  return {
-    inAppRecipientIndex: mostRecentPresentIndex,
-    shouldPush: pushEligible,
-    suppressedByFocus: false,
-  };
+  if (mostRecentPresentIndex !== null) {
+    return {
+      inAppRecipientIndex: mostRecentPresentIndex,
+      shouldPush: away,
+      suppressedByFocus: false,
+    };
+  }
+
+  return { inAppRecipientIndex: null, shouldPush: pushEligible, suppressedByFocus: false };
 }
 
 export function isPushEligibleAttentionReason(_reason: AgentAttentionReason): boolean {
