@@ -1437,8 +1437,7 @@ export const es: TranslationResources = {
   sidebar: {
     afk: {
       label: "AFK",
-      on: "Activado: el teléfono recibe todo",
-      off: "Desactivado",
+      info: "Si está activado, todos los avisos se envían también al teléfono. Lo mismo ocurre tras 3 minutos sin actividad en ningún dispositivo.",
     },
     view: {
       failed: "No se pudo cargar la vista de la barra lateral.",

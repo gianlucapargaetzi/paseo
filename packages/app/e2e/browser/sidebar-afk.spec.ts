@@ -14,10 +14,17 @@ test("the sidebar switch turns AFK mode on, and it stays on after a reload", asy
 
     await page.reload();
     await expect(toggle).toHaveAttribute("aria-checked", "true");
-    await page
-      .getByTestId("sidebar-footer")
-      .filter({ visible: true })
-      .screenshot({ path: process.env.AFK_SHOT ?? "test-results/sidebar-afk.png" });
+
+    await page.getByTestId("sidebar-afk-info").filter({ visible: true }).hover();
+    await expect(page.getByTestId("sidebar-afk-info-tooltip")).toContainText("3 minutes");
+
+    for (const colorScheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme });
+      await page.screenshot({
+        path: `${process.env.AFK_SHOT_DIR ?? "test-results"}/sidebar-afk-${colorScheme}.png`,
+        clip: { x: 0, y: (page.viewportSize()?.height ?? 720) - 220, width: 340, height: 220 },
+      });
+    }
 
     await toggle.click();
     await expect(toggle).toHaveAttribute("aria-checked", "false");

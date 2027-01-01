@@ -1411,8 +1411,7 @@ export const en = {
   sidebar: {
     afk: {
       label: "AFK",
-      on: "On: phone gets everything",
-      off: "Off",
+      info: "When on, every notice is also sent to your phone. The same happens after 3 minutes without activity on any device.",
     },
     view: {
       failed: "Sidebar view failed to load.",

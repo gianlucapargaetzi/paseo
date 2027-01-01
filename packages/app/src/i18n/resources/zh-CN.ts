@@ -1389,8 +1389,7 @@ export const zhCN: TranslationResources = {
   sidebar: {
     afk: {
       label: "离开模式",
-      on: "开启：手机接收所有通知",
-      off: "关闭",
+      info: "开启后，所有通知也会发送到手机。所有设备 3 分钟无操作时同样如此。",
     },
     view: {
       failed: "无法加载侧边栏视图。",

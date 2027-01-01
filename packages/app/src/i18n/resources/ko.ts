@@ -1407,8 +1407,7 @@ export const ko: TranslationResources = {
   sidebar: {
     afk: {
       label: "AFK",
-      on: "켜짐: 모든 알림을 휴대폰으로",
-      off: "꺼짐",
+      info: "켜면 모든 알림이 휴대폰으로도 전송됩니다. 모든 기기에서 3분간 활동이 없을 때도 같습니다.",
     },
     view: {
       failed: "사이드바 보기를 불러오지 못했습니다.",
