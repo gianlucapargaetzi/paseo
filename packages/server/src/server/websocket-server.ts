@@ -3952,6 +3952,7 @@ export class VoiceAssistantWebSocketServer {
         focusTarget: { kind: "agent", id: params.agentId },
         pushEligible: isPushEligibleAttentionReason(params.reason),
         away,
+        finished: params.reason === "finished",
         nowMs,
       }),
     );
@@ -4094,6 +4095,7 @@ export class VoiceAssistantWebSocketServer {
       focusTarget: { kind: "terminal", id: params.terminalId },
       pushEligible: true,
       away,
+      finished: params.reason === "finished",
       nowMs,
     });
 

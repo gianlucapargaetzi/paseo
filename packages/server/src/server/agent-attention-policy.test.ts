@@ -234,6 +234,30 @@ describe("isPushEligibleAttentionReason", () => {
   });
 });
 
+describe("computeNotificationPlan finished notices", () => {
+  const nowMs = Date.parse("2026-04-19T12:00:00.000Z");
+  const plan = (finished: boolean, lastActivityAtMs: number | null) =>
+    computeNotificationPlan({
+      allStates: [state({ lastActivityAtMs })],
+      focusTarget: { kind: "agent", id: "agent-1" },
+      pushEligible: true,
+      away: true,
+      finished,
+      nowMs,
+    }).shouldPush;
+
+  it("never pushes an away user a finished notice", () => {
+    expect(plan(true, null)).toBe(false);
+    // AFK on while the user is at a client.
+    expect(plan(true, nowMs)).toBe(false);
+  });
+
+  it("pushes an away user everything else", () => {
+    expect(plan(false, null)).toBe(true);
+    expect(plan(false, nowMs)).toBe(true);
+  });
+});
+
 describe("isUserAway", () => {
   const nowMs = Date.parse("2026-04-19T12:00:00.000Z");
   const present = state({ lastActivityAtMs: nowMs - PRESENCE_THRESHOLD_MS });

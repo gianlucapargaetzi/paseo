@@ -237,11 +237,11 @@ describe("client activity tracking", () => {
       await new Promise((r) => setTimeout(r, 100));
 
       const attentionPromise = waitForAttentionRequired(client1, agent.id);
-      await client1.sendMessage(agent.id, "Say 'hello' and nothing else");
+      await client1.sendMessage(agent.id, "Emit a turn failure");
 
       const attention = await attentionPromise;
 
-      expect(attention.reason).toBe("finished");
+      expect(attention.reason).toBe("error");
       expect(attention.shouldNotify).toBe(false);
       expect(pushNotifications.sent).toHaveLength(1);
     }, 120000);
@@ -257,11 +257,11 @@ describe("client activity tracking", () => {
       // Don't send any heartbeat - simulate legacy client
 
       const attentionPromise = waitForAttentionRequired(client1, agent.id);
-      await client1.sendMessage(agent.id, "Say 'hello' and nothing else");
+      await client1.sendMessage(agent.id, "Emit a turn failure");
 
       const attention = await attentionPromise;
 
-      expect(attention.reason).toBe("finished");
+      expect(attention.reason).toBe("error");
       expect(attention.shouldNotify).toBe(false);
       expect(pushNotifications.sent).toHaveLength(1);
     }, 120000);
@@ -340,7 +340,7 @@ describe("client activity tracking", () => {
 
       const attention1Promise = waitForAttentionRequired(client1, agent.id);
       const attention2Promise = waitForAttentionRequired(client2, agent.id);
-      await client1.sendMessage(agent.id, "Say 'hello' and nothing else");
+      await client1.sendMessage(agent.id, "Emit a turn failure");
 
       const [attention1, attention2] = await Promise.all([attention1Promise, attention2Promise]);
 
@@ -600,7 +600,7 @@ describe("client activity tracking", () => {
 
       const attention1Promise = waitForAttentionRequired(client1, agent.id);
       const attention2Promise = waitForAttentionRequired(client2, agent.id);
-      await client1.sendMessage(agent.id, "Say 'hello' and nothing else");
+      await client1.sendMessage(agent.id, "Emit a turn failure");
 
       const [attention1, attention2] = await Promise.all([attention1Promise, attention2Promise]);
 
@@ -638,7 +638,7 @@ describe("client activity tracking", () => {
 
       const attention1Promise = waitForAttentionRequired(client1, agent.id);
       const attention2Promise = waitForAttentionRequired(client2, agent.id);
-      await client1.sendMessage(agent.id, "Say 'hello' and nothing else");
+      await client1.sendMessage(agent.id, "Emit a turn failure");
 
       const [attention1, attention2] = await Promise.all([attention1Promise, attention2Promise]);
 
@@ -794,10 +794,7 @@ describe("client activity tracking", () => {
           });
         }
         const tokens = ["ExponentPushToken[phone-a]", "ExponentPushToken[phone-b]"];
-        expect(summarizedDeliveries).toEqual([
-          { tokens, agentId: finishedAgent.id, reason: "finished" },
-          { tokens, agentId: errorAgent.id, reason: "error" },
-        ]);
+        expect(summarizedDeliveries).toEqual([{ tokens, agentId: errorAgent.id, reason: "error" }]);
 
         // Sidebar attention state is unaffected by the push.
         const snapshots = await client1.fetchAgents();

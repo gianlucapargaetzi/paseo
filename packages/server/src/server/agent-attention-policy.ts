@@ -27,6 +27,8 @@ interface ComputeNotificationPlanInput {
   pushEligible: boolean;
   // An away user gets the push whatever is on screen. The in-app notification is unchanged.
   away?: boolean;
+  // A "finished" notice. An away user is never pushed one: there are too many of them.
+  finished?: boolean;
   nowMs: number;
 }
 
@@ -62,10 +64,13 @@ export function isUserAway(input: {
 export function computeNotificationPlan({
   allStates,
   focusTarget,
-  pushEligible,
-  away = false,
+  pushEligible: reasonPushEligible,
+  away: userAway = false,
+  finished = false,
   nowMs,
 }: ComputeNotificationPlanInput): NotificationPlan {
+  const pushEligible = reasonPushEligible && !(userAway && finished);
+  const away = userAway && !finished;
   let mostRecentPresentIndex: number | null = null;
   let mostRecentPresentAtMs = Number.NEGATIVE_INFINITY;
 

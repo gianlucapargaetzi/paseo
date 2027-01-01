@@ -1427,7 +1427,7 @@ export const ptBR: TranslationResources = {
   sidebar: {
     afk: {
       label: "AFK",
-      info: "Quando ligado, todos os avisos também vão para o celular. O mesmo acontece após 3 minutos sem atividade em nenhum dispositivo.",
+      info: 'Quando ligado, o celular recebe todos os avisos, menos os de "concluído". O mesmo acontece após 3 minutos sem atividade em nenhum dispositivo.',
     },
     view: {
       failed: "Não foi possível carregar a visualização da barra lateral.",

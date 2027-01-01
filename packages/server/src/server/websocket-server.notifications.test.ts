@@ -246,6 +246,20 @@ function readAttentionRequiredMessage(ws: ReturnType<typeof createOpenSocket>) {
   return message.message.payload.event;
 }
 
+function countInAppNotifications(ws: ReturnType<typeof createOpenSocket>): number {
+  return ws.send.mock.calls.filter(
+    ([frame]) => JSON.parse(String(frame)).message.payload.event.shouldNotify === true,
+  ).length;
+}
+
+// Finished notices never reach the phone, so only an in-app notice shows one went out.
+const elsewhere = () => ({
+  deviceType: "web" as const,
+  appVisible: true,
+  focusedAgentId: "agent-other" as string | null,
+  lastActivityAt: new Date(),
+});
+
 describe("VoiceAssistantWebSocketServer notification payloads", () => {
   afterEach(() => {
     vi.clearAllMocks();
@@ -299,7 +313,7 @@ describe("VoiceAssistantWebSocketServer notification payloads", () => {
     expect(unsupported.send).not.toHaveBeenCalled();
   });
 
-  it("uses assistant preview text for push notifications with markdown removed", async () => {
+  it("uses assistant preview text for finished notifications with markdown removed", async () => {
     const getLastAssistantMessage = vi.fn(
       async () => "**Done**. Updated `README.md` and [link](https://example.com).",
     );
@@ -313,6 +327,8 @@ describe("VoiceAssistantWebSocketServer notification payloads", () => {
       getLastAssistantMessage,
     });
 
+    const ws = connectClient(server, elsewhere());
+
     await asInternals<WebSocketServerInternals>(server).broadcastAgentAttention({
       agentId: "agent-1",
       provider: "claude",
@@ -321,23 +337,21 @@ describe("VoiceAssistantWebSocketServer notification payloads", () => {
       attentionTimestamp: new Date(),
     });
 
-    expect(pushNotifications.sent).toEqual([
-      {
-        title: "Agent finished",
-        body: "Done. Updated README.md and link.",
-        data: {
-          serverId: "srv-test",
-          workspaceId: WORKSPACE_ID,
-          agentId: "agent-1",
-          reason: "finished",
-        },
+    expect(readAttentionRequiredMessage(ws).notification).toEqual({
+      title: "Agent finished",
+      body: "Done. Updated README.md and link.",
+      data: {
+        serverId: "srv-test",
+        workspaceId: WORKSPACE_ID,
+        agentId: "agent-1",
+        reason: "finished",
       },
-    ]);
+    });
+    expect(pushNotifications.sent).toEqual([]);
     expect(getLastAssistantMessage).toHaveBeenCalledWith("agent-1", "turn-1");
   });
 
   it("sends push notifications regardless of UI label presence", async () => {
-    const getLastAssistantMessage = vi.fn(async () => "Done.");
     const { server, pushNotifications } = createServer({
       getAgent: vi.fn(() => ({
         config: { title: null },
@@ -346,19 +360,16 @@ describe("VoiceAssistantWebSocketServer notification payloads", () => {
         labels: {},
         pendingPermissions: new Map(),
       })),
-      getLastAssistantMessage,
     });
 
     await asInternals<WebSocketServerInternals>(server).broadcastAgentAttention({
       agentId: "agent-2",
       provider: "claude",
-      reason: "finished",
-      finishedTurnId: "turn-2",
+      reason: "error",
       attentionTimestamp: new Date(),
     });
 
     expect(pushNotifications.sent).toHaveLength(1);
-    expect(getLastAssistantMessage).toHaveBeenCalledWith("agent-2", "turn-2");
   });
 
   it("routes a hidden stale focused browser tab's notification to the present Electron web client", async () => {
@@ -396,7 +407,7 @@ describe("VoiceAssistantWebSocketServer notification payloads", () => {
     await asInternals<WebSocketServerInternals>(server).broadcastAgentAttention({
       agentId: "agent-no-heartbeat",
       provider: "claude",
-      reason: "finished",
+      reason: "permission",
       attentionTimestamp: new Date(),
     });
 
@@ -433,7 +444,7 @@ describe("VoiceAssistantWebSocketServer notification payloads", () => {
     ]);
   });
 
-  it("sends away pushes to every enabled phone, whatever its event preferences", async () => {
+  it("sends away pushes to every enabled phone, whatever its event preferences, but no finish", async () => {
     const home = mkdtempSync(path.join(tmpdir(), "paseo-ws-agent-prefs-"));
     try {
       const deliveries: Array<{ tokens: string[]; payload: PushPayload }> = [];
@@ -481,10 +492,6 @@ describe("VoiceAssistantWebSocketServer notification payloads", () => {
       expect(deliveries.map((d) => ({ tokens: d.tokens, reason: d.payload.data.reason }))).toEqual([
         {
           tokens: ["ExponentPushToken[phone-default]", "ExponentPushToken[phone-finished-only]"],
-          reason: "finished",
-        },
-        {
-          tokens: ["ExponentPushToken[phone-default]", "ExponentPushToken[phone-finished-only]"],
           reason: "permission",
         },
         {
@@ -497,7 +504,8 @@ describe("VoiceAssistantWebSocketServer notification payloads", () => {
     }
   });
   it("notifies once while an agent's finish stays unread", async () => {
-    const { server, pushNotifications } = createServer();
+    const { server } = createServer();
+    const ws = connectClient(server, elsewhere());
     const broadcast = (attentionTimestamp: Date) =>
       asInternals<WebSocketServerInternals>(server).broadcastAgentAttention({
         agentId: "agent-1",
@@ -510,22 +518,17 @@ describe("VoiceAssistantWebSocketServer notification payloads", () => {
     await broadcast(firstUnreadFinish);
     await broadcast(firstUnreadFinish);
     await broadcast(firstUnreadFinish);
-    expect(pushNotifications.sent).toHaveLength(1);
+    expect(countInAppNotifications(ws)).toBe(1);
 
     // After the user reads the agent (or marks it unread), its next unread finish is new.
     await broadcast(new Date(2_000));
-    expect(pushNotifications.sent).toHaveLength(2);
+    expect(countInAppNotifications(ws)).toBe(2);
   });
 
   it("notifies a repeated finish when the user had the agent on screen for the first one", async () => {
-    const { server, pushNotifications } = createServer();
-    const activity = {
-      deviceType: "web" as const,
-      appVisible: true,
-      focusedAgentId: "agent-1" as string | null,
-      lastActivityAt: new Date(),
-    };
-    connectClient(server, activity);
+    const { server } = createServer();
+    const activity = { ...elsewhere(), focusedAgentId: "agent-1" as string | null };
+    const ws = connectClient(server, activity);
     const unreadFinish = new Date(1_000);
     const broadcast = () =>
       asInternals<WebSocketServerInternals>(server).broadcastAgentAttention({
@@ -536,19 +539,18 @@ describe("VoiceAssistantWebSocketServer notification payloads", () => {
       });
 
     await broadcast();
-    expect(pushNotifications.sent).toEqual([]);
+    expect(countInAppNotifications(ws)).toBe(0);
 
-    // The user leaves; the agent keeps finishing turns it starts on its own.
-    activity.appVisible = false;
-    activity.focusedAgentId = null;
-    activity.lastActivityAt = new Date(Date.now() - 600_000);
+    // The user switches chats; the agent keeps finishing turns it starts on its own.
+    activity.focusedAgentId = "agent-other";
     await broadcast();
     await broadcast();
-    expect(pushNotifications.sent).toHaveLength(1);
+    expect(countInAppNotifications(ws)).toBe(1);
   });
 
   it("bounds notifiedUnreadFinishAt and clears entries when an agent is evicted", async () => {
-    const { server, pushNotifications } = createServer();
+    const { server } = createServer();
+    const ws = connectClient(server, elsewhere());
     const internals = asInternals<
       WebSocketServerInternals & {
         notifiedUnreadFinishAt: { size: number };
@@ -569,7 +571,7 @@ describe("VoiceAssistantWebSocketServer notification payloads", () => {
       });
     }
     expect(internals.notifiedUnreadFinishAt.size).toBe(CAP);
-    expect(pushNotifications.sent).toHaveLength(CAP + 5);
+    expect(countInAppNotifications(ws)).toBe(CAP + 5);
 
     // Most recent agent is still deduplicated.
     await internals.broadcastAgentAttention({
@@ -578,7 +580,7 @@ describe("VoiceAssistantWebSocketServer notification payloads", () => {
       reason: "finished",
       attentionTimestamp: unreadFinish,
     });
-    expect(pushNotifications.sent).toHaveLength(CAP + 5);
+    expect(countInAppNotifications(ws)).toBe(CAP + 5);
 
     // Oldest agent was evicted by the cap, so re-broadcasting notifies again.
     await internals.broadcastAgentAttention({
@@ -587,7 +589,7 @@ describe("VoiceAssistantWebSocketServer notification payloads", () => {
       reason: "finished",
       attentionTimestamp: unreadFinish,
     });
-    expect(pushNotifications.sent).toHaveLength(CAP + 6);
+    expect(countInAppNotifications(ws)).toBe(CAP + 6);
 
     // Explicit lifecycle eviction removes the agent immediately.
     serverWithEvict.evictAgentNotificationState?.(`agent-${CAP + 4}`);
@@ -598,7 +600,7 @@ describe("VoiceAssistantWebSocketServer notification payloads", () => {
       reason: "finished",
       attentionTimestamp: unreadFinish,
     });
-    expect(pushNotifications.sent).toHaveLength(CAP + 7);
+    expect(countInAppNotifications(ws)).toBe(CAP + 7);
   });
 });
 
@@ -610,13 +612,12 @@ describe("VoiceAssistantWebSocketServer AFK mode", () => {
     lastActivityAt: new Date(),
   });
 
-  function finished(server: VoiceAssistantWebSocketServer, delegated: boolean) {
+  function failed(server: VoiceAssistantWebSocketServer, delegated: boolean) {
     return asInternals<WebSocketServerInternals>(server).broadcastAgentAttention({
       agentId: "agent-1",
       provider: "claude",
-      reason: "finished",
+      reason: "error",
       delegated,
-      // Two unread finishes of one agent; the same start time would count as one.
       attentionTimestamp: new Date(delegated ? 2_000 : 1_000),
     });
   }
@@ -625,9 +626,9 @@ describe("VoiceAssistantWebSocketServer AFK mode", () => {
     const { server, pushNotifications } = createServer();
     const ws = connectClient(server, watching());
 
-    await finished(server, false);
+    await failed(server, false);
     ws.send.mockClear();
-    await finished(server, true);
+    await failed(server, true);
 
     expect(pushNotifications.sent).toHaveLength(0);
     expect(ws.send).not.toHaveBeenCalled();
@@ -638,20 +639,38 @@ describe("VoiceAssistantWebSocketServer AFK mode", () => {
     const ws = connectClient(server, watching());
     daemonConfig.afk = true;
 
-    await finished(server, false);
+    await failed(server, false);
     ws.send.mockClear();
-    await finished(server, true);
+    await failed(server, true);
 
     expect(pushNotifications.sent).toHaveLength(2);
     // The phone hears about the delegated agent; clients never do.
     expect(ws.send).not.toHaveBeenCalled();
   });
 
+  it("pushes no finish with AFK on, from any agent", async () => {
+    const { server, daemonConfig, pushNotifications } = createServer();
+    connectClient(server, watching());
+    daemonConfig.afk = true;
+
+    for (const delegated of [false, true]) {
+      await asInternals<WebSocketServerInternals>(server).broadcastAgentAttention({
+        agentId: "agent-1",
+        provider: "claude",
+        reason: "finished",
+        delegated,
+        attentionTimestamp: new Date(),
+      });
+    }
+
+    expect(pushNotifications.sent).toEqual([]);
+  });
+
   it("pushes a delegated agent once every client is idle", async () => {
     const { server, pushNotifications } = createServer();
     connectClient(server, { ...watching(), lastActivityAt: new Date(Date.now() - 181_000) });
 
-    await finished(server, true);
+    await failed(server, true);
 
     expect(pushNotifications.sent).toHaveLength(1);
   });
