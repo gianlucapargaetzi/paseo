@@ -100,7 +100,8 @@ const styles = StyleSheet.create((theme) => ({
   },
   title: {
     flexShrink: 1,
-    color: theme.colors.foreground,
+    // Muted like the usage line's labels ("5h", "wk"); its bright colour is for the numbers.
+    color: theme.colors.foregroundMuted,
     fontSize: theme.fontSize.sm,
     lineHeight: LINE_HEIGHT,
     fontVariant: ["tabular-nums"],
